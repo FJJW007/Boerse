@@ -1,4 +1,4 @@
-"""Diagramme und einen lesbaren Bericht (Markdown) erzeugen."""
+"""Diagramme und einen Bericht als Webseite (HTML) erzeugen."""
 
 from __future__ import annotations
 
@@ -22,14 +22,6 @@ plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "font.size": 10,
     "axes.titlesize": 13, "axes.titlecolor": TEXT, "axes.titlelocation": "left",
 })
-
-
-def _fmt(wert, nachkomma=1, prozent=True, vorzeichen=True):
-    if wert is None or pd.isna(wert):
-        return "–"
-    text = f"{wert:+.{nachkomma}f}" if vorzeichen else f"{wert:.{nachkomma}f}"
-    text = text.replace(".", ",")
-    return text + (" %" if prozent else "")
 
 
 def diagramm_preis(df, ereignisse, datei: Path, titel: str):
@@ -72,14 +64,15 @@ def diagramm_veraenderung(df, datei: Path):
     plt.close(fig)
 
 
-def diagramm_ausblick(df, sz, datei: Path):
-    hist = df["Preis"].iloc[-126:]
+def diagramm_ausblick(df, sz, datei: Path, tage_zurueck: int = 126,
+                      titel: str = "SIMULIERTE Spanne für die nächsten ~3 Monate (keine Vorhersage!)"):
+    hist = df["Preis"].iloc[-tage_zurueck:]
     fig, ax = plt.subplots(figsize=(12, 5))
     ax.plot(hist.index, hist, color=BLAU, lw=1.5, label="Tatsächlicher Preis")
     ax.fill_between(sz.index, sz["P5"], sz["P95"], color=BLAU, alpha=0.12, lw=0, label="90 % der Simulationen")
     ax.fill_between(sz.index, sz["P25"], sz["P75"], color=BLAU, alpha=0.25, lw=0, label="50 % der Simulationen")
     ax.plot(sz.index, sz["P50"], color=BLAU, lw=1.2, ls="--", label="Mitte der Simulationen")
-    ax.set_title("SIMULIERTE Spanne für die nächsten ~3 Monate (keine Vorhersage!)")
+    ax.set_title(titel)
     ax.set_ylabel("USD pro Barrel")
     ax.legend(frameon=False, loc="upper left")
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
@@ -90,78 +83,80 @@ def diagramm_ausblick(df, sz, datei: Path):
     plt.close(fig)
 
 
-def _tabelle_md(df: pd.DataFrame) -> str:
-    """Einfache Markdown-Tabelle (ohne zusätzliches Paket)."""
-    spalten = [str(c) for c in df.columns]
-    zeilen = ["| " + " | ".join(spalten) + " |", "|" + "---|" * len(spalten)]
-    for z in df.itertuples(index=False):  # itertuples behält die Datentypen (Jahr bleibt 2020, nicht 2020.0)
-        zeilen.append("| " + " | ".join("" if pd.isna(v) else str(v) for v in z) + " |")
-    return "\n".join(zeilen)
-
-
 def schreibe_bericht(ordner: Path, markt: dict, quelle: str, k: dict, jahre_tab: pd.DataFrame,
                      bewegungen: pd.DataFrame, reaktionen: pd.DataFrame, ereignisse_im_bild: pd.DataFrame,
                      ausblick: list[dict]) -> Path:
-    L = []
-    L.append(f"# {markt['name']}: Analyse vom {k['datum']}\n")
-    L.append("> **Hinweis:** Lernprojekt. Keine Anlageberatung, keine Kauf- oder Verkaufsempfehlung.\n")
-    L.append(f"Datenquelle: {quelle} (Ticker `{markt['ticker']}`), Einheit: {markt['einheit']}.\n")
+    """Schreibt den Bericht als Webseite ``bericht.html`` (Bilder sind eingebettet)."""
+    from . import webseite as w
 
-    L.append("## 1. Auf einen Blick\n")
-    L.append(f"- **Letzter Preis:** {_fmt(k['preis'], 2, False, False)} USD")
-    L.append(f"- **Veränderung:** Tag {_fmt(k['tag_prozent'])} · Woche {_fmt(k['woche_prozent'])} · "
-             f"Monat {_fmt(k['monat_prozent'])} · Jahr {_fmt(k['jahr_prozent'])}")
-    L.append(f"- **Trend:** {k['trend']}")
-    L.append(f"- **Schwankung (Volatilität):** {_fmt(k['volatilitaet'], 0, True, False)} pro Jahr "
-             f"(langjähriger Schnitt: {_fmt(k['volatilitaet_schnitt'], 0, True, False)})")
-    L.append(f"- **RSI (14 Tage):** {_fmt(k['rsi'], 0, False, False)} (über 70 = 'überkauft', unter 30 = 'überverkauft')")
-    L.append(f"- **Höchster / tiefster Preis im Zeitraum:** {_fmt(k['hoch'], 2, False, False)} USD "
-             f"({k['hoch_datum']}) / {_fmt(k['tief'], 2, False, False)} USD ({k['tief_datum']})\n")
-    L.append("![Preisverlauf](preis_und_ereignisse.png)\n")
+    T = []
+    T.append(f"<h1>{w.esc(markt['name'])}: Analyse</h1>")
+    T.append(f'<p class="unter">Stand: {k["datum"]} · Quelle: {w.esc(quelle)} (Ticker {w.esc(markt["ticker"])}) · '
+             f'{w.esc(markt["einheit"])}</p>')
+    T.append('<div class="hinweis"><b>Hinweis:</b> Lernprojekt. Keine Anlageberatung, '
+             'keine Kauf- oder Verkaufsempfehlung.</div>')
 
-    L.append("## 2. Tägliche Veränderungen\n")
-    L.append("![Tägliche Veränderung](taegliche_veraenderung.png)\n")
+    T.append("<h2>1. Auf einen Blick</h2><div class='kacheln'>")
+    T.append(w.kachel("Letzter Preis", w.zahl(k["preis"], 2) + " $", k["datum"]))
+    for label, schluessel in (("Heute", "tag_prozent"), ("1 Woche", "woche_prozent"),
+                              ("1 Monat", "monat_prozent"), ("1 Jahr", "jahr_prozent")):
+        T.append(w.kachel(label, w.zahl(k[schluessel], 1, True, True), "Veränderung", w.farbe(k[schluessel])))
+    T.append(w.kachel("Schwankung", w.zahl(k["volatilitaet"], 0, True), f"Schnitt: {w.zahl(k['volatilitaet_schnitt'], 0, True)}"))
+    T.append(w.kachel("RSI (14 Tage)", w.zahl(k["rsi"], 0), "über 70 überkauft, unter 30 überverkauft"))
+    T.append("</div>")
+    T.append(f"<p><b>Trend:</b> {w.esc(k['trend'])}<br>"
+             f"<b>Höchster Preis:</b> {w.zahl(k['hoch'], 2)} $ am {k['hoch_datum']} · "
+             f"<b>Tiefster Preis:</b> {w.zahl(k['tief'], 2)} $ am {k['tief_datum']}</p>")
+    T.append(w.bild(ordner / "preis_und_ereignisse.png", "Preisverlauf mit Ereignissen"))
 
-    L.append("## 3. Jahresübersicht\n")
-    L.append(_tabelle_md(jahre_tab.reset_index()) + "\n")
+    T.append("<h2>2. Tägliche Veränderungen</h2>")
+    T.append(w.bild(ordner / "taegliche_veraenderung.png", "Tägliche Veränderung und Schwankung"))
 
-    L.append("## 4. Politik und Ölpreis: Wie hat der Markt auf Ereignisse reagiert?\n")
-    L.append("Vergleich: letzter Kurs vor dem Ereignis → erster Handelstag danach bzw. 5 Handelstage später.\n")
+    T.append("<h2>3. Jahresübersicht</h2>")
+    j = jahre_tab.reset_index().rename(columns={"Veraenderung_Prozent": "Veränderung", "Volatilitaet_Prozent": "Schwankung %"})
+    T.append(w.tabelle(j, prozent_spalten=["Veränderung"], zahl_spalten=["Start", "Ende", "Hoch", "Tief", "Schwankung %"]))
+
+    T.append("<h2>4. Politik und Ölpreis: Wie hat der Markt reagiert?</h2>")
+    T.append("<p>Vergleich: letzter Kurs vor dem Ereignis → erster Handelstag danach bzw. 5 Handelstage später. "
+             "Die Nummern findest du als gepunktete Linien im Diagramm oben.</p>")
     if not reaktionen.empty:
         r = reaktionen.copy()
         nummern = {(e["Datum"].date(), e["Ereignis"]): i + 1 for i, e in ereignisse_im_bild.iterrows()}
         r.insert(0, "Nr", [nummern.get((d, t), "") for d, t in zip(r["Datum"], r["Ereignis"])])
-        L.append(_tabelle_md(r) + "\n")
+        r = r.rename(columns={"Preis_vorher": "Preis vorher", "Erster_Tag_Prozent": "Erster Tag",
+                              "Nach_5_Tagen_Prozent": "Nach 5 Tagen"})
+        T.append(w.tabelle(r, prozent_spalten=["Erster Tag", "Nach 5 Tagen"], zahl_spalten=["Preis vorher"]))
     else:
-        L.append("_Keine Ereignisse im geladenen Zeitraum._\n")
+        T.append("<p><i>Keine Ereignisse im geladenen Zeitraum.</i></p>")
 
-    L.append("## 5. Die größten Ausreißer-Tage und mögliche Auslöser\n")
-    L.append("Tage mit mindestens 4 % Veränderung, die mindestens 3-mal so groß war wie eine typische Tagesschwankung. "
-             "Die Spalte *Mögliches Ereignis* zeigt Einträge aus der Ereignisliste in den 3 Tagen davor. "
-             "Ein Zusammenhang ist ein Hinweis, kein Beweis.\n")
+    T.append("<h2>5. Die größten Ausreißer-Tage und mögliche Auslöser</h2>")
+    T.append("<p>Tage mit mindestens 4 % Veränderung, die mindestens 3-mal so groß war wie eine typische "
+             "Tagesschwankung. <i>Mögliches Ereignis</i> zeigt Einträge aus der Ereignisliste in den 3 Tagen davor. "
+             "Ein Zusammenhang ist ein Hinweis, kein Beweis.</p>")
     if not bewegungen.empty:
         b = bewegungen.copy()
         b.index = b.index.date
-        b = b.reset_index().rename(columns={"index": "Datum"})
-        b["Preis"] = b["Preis"].round(2)
-        b["Veraenderung_Prozent"] = b["Veraenderung_Prozent"].round(1)
-        L.append(_tabelle_md(b.sort_values("Veraenderung_Prozent", key=abs, ascending=False).head(25)) + "\n")
+        b = b.reset_index().rename(columns={"index": "Datum", "Veraenderung_Prozent": "Veränderung",
+                                            "Sigma": "x typisch", "Moegliches_Ereignis": "Mögliches Ereignis"})
+        b = b.sort_values("Veränderung", key=abs, ascending=False).head(25)
+        T.append(w.tabelle(b, prozent_spalten=["Veränderung"], zahl_spalten=["Preis"]))
     else:
-        L.append("_Keine solchen Tage gefunden._\n")
+        T.append("<p><i>Keine solchen Tage gefunden.</i></p>")
 
-    L.append("## 6. Vorsichtiger Ausblick (Simulation, KEINE Vorhersage)\n")
-    L.append("Wir haben 5.000 mögliche Preisverläufe simuliert, die so stark schwanken wie im letzten Jahr, "
-             "aber ohne Richtung. Das zeigt, **wie groß die Unsicherheit ist**, nicht wohin der Preis geht.\n")
+    T.append("<h2>6. Vorsichtiger Ausblick (Simulation, KEINE Vorhersage)</h2>")
+    T.append("<p>5.000 mögliche Preisverläufe, die so stark schwanken wie im letzten Jahr, aber ohne Richtung. "
+             "Das zeigt, <b>wie groß die Unsicherheit ist</b>, nicht wohin der Preis geht.</p><ul>")
     for a in ausblick:
         lo50, hi50 = a["spanne_50"]
         lo90, hi90 = a["spanne_90"]
-        L.append(f"- **{a['zeitraum']}** (bis {a['datum']}): in der Hälfte der Simulationen zwischen "
-                 f"{_fmt(lo50, 0, False, False)} und {_fmt(hi50, 0, False, False)} USD, "
-                 f"in 9 von 10 Simulationen zwischen {_fmt(lo90, 0, False, False)} und {_fmt(hi90, 0, False, False)} USD.")
-    L.append("\n![Ausblick](ausblick.png)\n")
-    L.append("Was den Preis tatsächlich bewegen kann: OPEC+-Beschlüsse, Kriege und Konflikte in Förderregionen, "
-             "Sanktionen, die Weltkonjunktur (vor allem China und USA), der US-Dollar und Lagerbestände.\n")
+        T.append(f"<li><b>{w.esc(a['zeitraum'])}</b> (bis {a['datum']}): in der Hälfte der Simulationen zwischen "
+                 f"{w.zahl(lo50, 0)} und {w.zahl(hi50, 0)} $, in 9 von 10 zwischen "
+                 f"{w.zahl(lo90, 0)} und {w.zahl(hi90, 0)} $.</li>")
+    T.append("</ul>")
+    T.append(w.bild(ordner / "ausblick.png", "Simulierte Spanne"))
+    T.append("<p>Was den Preis tatsächlich bewegen kann: OPEC+-Beschlüsse, Kriege und Konflikte in Förderregionen, "
+             "Sanktionen, die Weltkonjunktur (vor allem China und USA), der US-Dollar und Lagerbestände.</p>")
 
-    datei = ordner / "bericht.md"
-    datei.write_text("\n".join(L), encoding="utf-8")
+    datei = ordner / "bericht.html"
+    datei.write_text(w.seite(f"{markt['name']}: Analyse {k['datum']}", "\n".join(T)), encoding="utf-8")
     return datei

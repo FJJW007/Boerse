@@ -8,6 +8,7 @@ Beispiele:
 
 import argparse
 import sys
+import webbrowser
 from pathlib import Path
 
 from boerse import MAERKTE
@@ -18,6 +19,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Ölpreis-Analyse (Lernprojekt, keine Anlageberatung)")
     parser.add_argument("--markt", choices=sorted(MAERKTE), default="brent", help="Welcher Markt (Standard: brent)")
     parser.add_argument("--jahre", type=int, default=10, help="Wie viele Jahre zurück (Standard: 10)")
+    parser.add_argument("--kein-browser", action="store_true", help="Bericht nicht automatisch öffnen")
     parser.add_argument("--ausgabe", default="ausgabe", help="Ordner für Bericht und Bilder (Standard: ausgabe)")
     args = parser.parse_args()
 
@@ -56,7 +58,9 @@ def main() -> int:
     print()
     print(f"  Letzter Preis ({k['datum']}): {k['preis']:.2f} USD  |  Tag: {k['tag_prozent']:+.1f} %")
     print(f"  Trend: {k['trend']}")
-    print(f"\nFertig! Öffne den Bericht: {datei.resolve()}")
+    print(f"\nFertig! Der Bericht: {datei.resolve()}")
+    if not args.kein_browser:
+        webbrowser.open(datei.resolve().as_uri())
     print("Hinweis: Lernprojekt, keine Anlageberatung.")
     return 0
 

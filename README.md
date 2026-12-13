@@ -2,7 +2,7 @@
 
 > **Wichtig:** Das ist ein Lernprojekt. Es ist **keine Anlageberatung** und gibt keine Kauf- oder Verkaufsempfehlungen.
 
-Dieses Programm lädt die Ölpreise für **Brent** (die wichtigste Ölsorte für Europa) und erstellt einen Bericht mit:
+Dieses Programm lädt die Ölpreise für **Brent** (die wichtigste Ölsorte für Europa). Es gibt zwei Berichte, beide als Webseite: einen **Morgenbericht**, den ein „Morgen-Agent“ jeden Tag automatisch erstellt (siehe unten), und einen großen Bericht mit:
 
 1. **Vergangenheit:** Preisverlauf der letzten Jahre mit 50- und 200-Tage-Durchschnitt und eine Jahresübersicht
 2. **Tägliche Veränderungen:** um wie viel Prozent sich der Preis jeden Tag verändert hat, und wie stark er schwankt (Volatilität)
@@ -14,46 +14,62 @@ Warum heißt das Repo „Boerse“ und nicht „Börse“? Umlaute wie ö machen
 
 ---
 
-## So startest du das Programm (Schritt für Schritt)
+## Ganz einfach unter Windows: Doppelklick-Dateien
 
-### 1. Python installieren (nur einmal)
-Lade Python von [python.org/downloads](https://www.python.org/downloads/) herunter (Version 3.10 oder neuer).
-Unter **Windows** beim Installieren unbedingt **„Add Python to PATH“** anhaken.
+Im Projektordner liegen nummerierte Dateien. Du musst sie nur **doppelt anklicken**:
 
-### 2. Projekt herunterladen
-Auf der GitHub-Seite dieses Projekts auf den grünen Knopf **Code** klicken und **Download ZIP** wählen. Die ZIP-Datei entpacken.
-(Wer Git kennt: `git clone https://github.com/FJJW007/Boerse.git`)
+| Datei | Was passiert |
+|---|---|
+| `1_installieren.bat` | installiert die nötigen Pakete. **Einmal** am Anfang und nach jedem Update. |
+| `2_bericht_erstellen.bat` | erstellt den großen Bericht (10 Jahre) und öffnet ihn im Browser |
+| `3_morgenbericht_jetzt.bat` | erstellt den Morgenbericht sofort, zum Ausprobieren |
+| `4_morgen_agent_einrichten.bat` | **Morgen-Agent einschalten:** Windows erstellt den Morgenbericht jeden Tag automatisch zu deiner Wunschzeit (Standard 07:30) und öffnet ihn im Browser |
+| `5_morgen_agent_ausschalten.bat` | schaltet den Morgen-Agenten wieder aus |
 
-### 3. Ein Terminal im Projektordner öffnen
-- **Windows:** den Ordner im Explorer öffnen, oben in die Adresszeile `cmd` tippen und Enter drücken.
-- **Mac:** Rechtsklick auf den Ordner → *Dienste* → *Neues Terminal beim Ordner*.
+Falls Windows beim ersten Doppelklick „Der Computer wurde durch Windows geschützt“ anzeigt: auf **Weitere Informationen** und dann **Trotzdem ausführen** klicken.
 
-### 4. Benötigte Pakete installieren (nur einmal)
-```
-pip install -r requirements.txt
-```
-(Auf dem Mac heißt der Befehl manchmal `pip3`.)
+War der Computer zur eingestellten Zeit aus, wird der Bericht erstellt, sobald er wieder läuft.
+Den neuesten Morgenbericht findest du immer unter **`ausgabe/morgenbericht_aktuell.html`**, ältere unter `ausgabe/morgen/`.
+Wenn etwas nicht klappt, steht die Meldung in `ausgabe/morgen/protokoll.txt`.
 
-### 5. Analyse starten
-```
-python main.py
-```
-(Auf dem Mac ggf. `python3 main.py`.)
+## Der Morgenbericht
+
+Der Morgen-Agent zeigt dir jeden Tag auf einer Webseite:
+
+1. **Entwicklungsfenster:** Wie wahrscheinlich ist es, dass der Preis in einer Woche bzw. in einem Monat **höher oder tiefer** steht? Dazu eine Preisspanne.
+   So wird gerechnet: Wir suchen in den letzten 15 Jahren alle Tage, an denen die Lage ähnlich war wie heute (Preis über/unter dem 50-Tage-Durchschnitt und letzte Woche gestiegen/gefallen), und zählen, wie oft der Preis danach höher war. Die Nachrichtenlage verschiebt diese Zahl um höchstens 5 Prozentpunkte.
+   **Das ist eine statistische Schätzung, keine Vorhersage.** Auch 60 % heißt: In 4 von 10 ähnlichen Fällen kam es anders.
+2. **Rückblick auf die letzte Woche:** jeden Tag mit Preis und Veränderung, Trend, Schwankung.
+3. **Politik und Nachrichten der letzten 24 Stunden:** Schlagzeilen aus Google News (deutsch und englisch) und OilPrice.com, sortiert nach Thema (OPEC, Naher Osten, Russland, Sanktionen, Zölle …) und mit einer groben Einschätzung „eher preistreibend“ oder „eher preisdrückend“. Die Einschätzung erfolgt über Stichwörter und kann sich irren.
+
+## Ein Update holen
+
+Wenn es eine neue Version gibt:
+1. Auf der GitHub-Seite **Code → Download ZIP** klicken.
+2. Die ZIP-Datei **in denselben Ordner wie bisher** entpacken und vorhandene Dateien ersetzen lassen. (Dann findet der Morgen-Agent das Programm weiterhin.)
+3. Einmal `1_installieren.bat` doppelklicken.
+
+## Von Hand starten (alle Systeme)
+
+1. Python von [python.org/downloads](https://www.python.org/downloads/) installieren (3.10 oder neuer).
+2. Projekt herunterladen: **Code → Download ZIP** und entpacken (oder `git clone https://github.com/FJJW007/Boerse.git`).
+3. Im Projektordner ein Terminal öffnen und einmal `pip install -r requirements.txt` ausführen.
+4. `python main.py` (großer Bericht) oder `python morgen.py` (Morgenbericht). Unter Windows heißt der Befehl `py`, auf dem Mac `python3`.
 
 Danach liegt alles im Ordner **`ausgabe/`**:
 
 | Datei | Inhalt |
 |---|---|
-| `bericht.md` | der ganze Bericht zum Lesen (z. B. in VS Code mit der Vorschau öffnen) |
-| `preis_und_ereignisse.png` | Preisverlauf mit markierten Ereignissen |
-| `taegliche_veraenderung.png` | tägliche Veränderungen und Schwankung |
-| `ausblick.png` | die simulierte Spanne für die nächsten Monate |
+| `bericht.html` | der große Bericht als Webseite (öffnet sich automatisch, sonst doppelklicken) |
+| `morgenbericht_aktuell.html` | der neueste Morgenbericht |
+| `*.png` | die Diagramme einzeln |
 | `daten_mit_kennzahlen.csv` | alle Zahlen, lässt sich mit Excel öffnen |
 
 ### Weitere Möglichkeiten
 ```
 python main.py --jahre 20      # 20 Jahre statt 10
 python main.py --markt wti     # amerikanisches WTI-Öl statt Brent
+python main.py --kein-browser  # Bericht nicht automatisch öffnen
 ```
 
 ---
@@ -79,14 +95,19 @@ Die **politischen Ereignisse** stehen in [`daten/ereignisse.csv`](daten/ereignis
 ## Aufbau des Projekts
 
 ```
-main.py              Startpunkt
+main.py              großer Bericht
+morgen.py            Morgen-Agent
+*.bat                Doppelklick-Dateien für Windows
 boerse/
   __init__.py        Liste der Märkte (hier können später weitere dazukommen)
   daten.py           Kurse laden (Yahoo, FRED, Kopie)
   analyse.py         Kennzahlen: Veränderungen, Trend, Volatilität, Ausreißer
   ereignisse.py      Ereignisse mit Preisbewegungen verknüpfen
   ausblick.py        Simulation der möglichen Spanne
-  bericht.py         Diagramme und Bericht erstellen
+  bericht.py         Diagramme und großen Bericht erstellen
+  webseite.py        Aussehen der Webseiten
+  nachrichten.py     Schlagzeilen aus RSS-Feeds holen und einordnen
+  morgen.py          Wochenrückblick und Entwicklungsfenster
 daten/ereignisse.csv politische Ereignisse
 tests/               automatische Tests (starten mit: python -m pytest)
 ```
@@ -95,5 +116,5 @@ tests/               automatische Tests (starten mit: python -m pytest)
 
 Das Projekt ist so gebaut, dass es wachsen kann. Ideen für die nächsten Schritte:
 - weitere Märkte in `boerse/__init__.py` eintragen (z. B. Gold, Erdgas, DAX)
-- **automatische „Agenten“**, die täglich alle Märkte prüfen und melden, wenn etwas Ungewöhnliches passiert (z. B. ein Ausreißer-Tag)
-- aktuelle Nachrichten automatisch einlesen statt einer festen Ereignisliste
+- den Morgen-Agenten auf mehrere Märkte erweitern und nur melden, wenn etwas Ungewöhnliches passiert (z. B. ein Ausreißer-Tag)
+- prüfen, wie oft das Entwicklungsfenster in der Vergangenheit richtig lag
