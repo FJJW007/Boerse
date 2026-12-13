@@ -28,6 +28,10 @@ Im Projektordner liegen nummerierte Dateien. Du musst sie nur **doppelt anklicke
 
 Falls Windows beim ersten Doppelklick „Der Computer wurde durch Windows geschützt“ anzeigt: auf **Weitere Informationen** und dann **Trotzdem ausführen** klicken.
 
+Die `.bat`-Dateien enthalten nur eine Zeile, die das passende Python-Programm startet (`py main.py`, `py morgen.py`, `py agent_einrichten.py`). Du kannst sie mit Rechtsklick → *Bearbeiten* ansehen.
+
+**Morgen-Agent lieber von Hand einrichten?** Startmenü → **Aufgabenplanung** → rechts **Einfache Aufgabe erstellen** → Name „Boerse Morgenbericht“ → **Täglich**, Uhrzeit wählen → **Programm starten** → bei *Programm* `py` eintragen, bei *Argumente* `morgen.py --protokoll`, bei *Starten in* den Projektordner (z. B. `C:\Users\DeinName\...\Boerse-main`).
+
 War der Computer zur eingestellten Zeit aus, wird der Bericht erstellt, sobald er wieder läuft.
 Den neuesten Morgenbericht findest du immer unter **`ausgabe/morgenbericht_aktuell.html`**, ältere unter `ausgabe/morgen/`.
 Wenn etwas nicht klappt, steht die Meldung in `ausgabe/morgen/protokoll.txt`.

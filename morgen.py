@@ -5,6 +5,8 @@ Starten:  py morgen.py          (Windows)
 
 Optionen:
     --kein-browser   Bericht nur speichern, nicht automatisch öffnen
+    --protokoll      alle Meldungen in ausgabe/morgen/protokoll.txt schreiben
+                     (so startet ihn der Morgen-Agent)
     --markt wti      anderer Markt (siehe boerse/__init__.py)
 """
 
@@ -26,9 +28,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Morgenbericht (Lernprojekt, keine Anlageberatung)")
     parser.add_argument("--markt", choices=sorted(MAERKTE), default="brent")
     parser.add_argument("--kein-browser", action="store_true", help="Bericht nicht automatisch öffnen")
+    parser.add_argument("--protokoll", action="store_true", help="Meldungen in ausgabe/morgen/protokoll.txt schreiben")
     args = parser.parse_args()
     markt = MAERKTE[args.markt]
     ORDNER.mkdir(parents=True, exist_ok=True)
+    if args.protokoll:
+        protokoll = open(ORDNER / "protokoll.txt", "a", encoding="utf-8")  # noqa: SIM115 - bleibt bis Programmende offen
+        sys.stdout = sys.stderr = protokoll
+        print("\n=====")
 
     print(f"Morgenbericht {markt['name']}, {datetime.now():%d.%m.%Y %H:%M}")
     print("1/4 Lade Preise ...")
